@@ -32,6 +32,7 @@ import {
   X,
   Check,
   Image as ImageIcon,
+  Upload,
   User,
   BookOpen,
   LogOut,
@@ -204,6 +205,51 @@ export default function App() {
   });
   const [saving, setSaving] = useState(false);
 
+  // Comprime a imagem da galeria para Data URL (JPEG) para caber com folga no Firestore
+  const compressImageFile = (file, maxWidth = 1280, quality = 0.78) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Falha ao ler a imagem.'));
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Arquivo de imagem inválido.'));
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleGalleryImage = async (e, onLoaded, maxWidth = 1280) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Selecione um arquivo de imagem válido.', 'error');
+      return;
+    }
+    try {
+      const dataUrl = await compressImageFile(file, maxWidth, 0.78);
+      onLoaded(dataUrl);
+      showToast('Imagem carregada da galeria.');
+    } catch (err) {
+      console.error('Erro ao processar imagem:', err);
+      showToast('Não foi possível carregar a imagem.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const formatPoemDate = (dateStr) => {
     if (!dateStr) return '';
     const parts = dateStr.split('-');
@@ -274,8 +320,22 @@ export default function App() {
       setLoginPassword('');
       showToast('Bem-vinda ao Painel do Autor.');
     } catch (err) {
-      console.error('Erro ao fazer login:', err);
-      setLoginError('E-mail ou senha incorretos.');
+      if (
+        err?.code === 'auth/invalid-credential' ||
+        err?.code === 'auth/user-not-found' ||
+        err?.code === 'auth/wrong-password'
+      ) {
+        setLoginError(
+          'E-mail ou senha incorretos. Confira seu usuário em Authentication → Usuários no Firebase.'
+        );
+      } else if (err?.code === 'auth/too-many-requests') {
+        setLoginError(
+          'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.'
+        );
+      } else {
+        console.error('Erro ao fazer login:', err);
+        setLoginError('Não foi possível entrar agora. Tente novamente.');
+      }
     } finally {
       setLoggingIn(false);
     }
@@ -935,38 +995,68 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2">
-                    URL da fotografia de perfil
+                    Fotografia de perfil
                   </label>
-                  <input
-                    type="url"
-                    value={profileForm.avatarUrl}
-                    onChange={(e) =>
-                      setProfileForm({
-                        ...profileForm,
-                        avatarUrl: e.target.value,
-                      })
-                    }
-                    className="w-full px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
-                    placeholder="https://..."
-                  />
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={profileForm.avatarUrl || DEFAULT_PROFILE.avatarUrl}
+                      alt="Prévia do perfil"
+                      className="w-16 h-16 rounded-full object-cover border border-[#6E7478]/40 flex-shrink-0"
+                    />
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/45 hover:border-[#D4B47A] text-[#E6E9EC] text-sm cursor-pointer transition-colors">
+                      <Upload className="w-4 h-4 text-[#D4B47A]" />
+                      Escolher da galeria
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleGalleryImage(
+                            e,
+                            (url) =>
+                              setProfileForm({
+                                ...profileForm,
+                                avatarUrl: url,
+                              }),
+                            500
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2">
-                    URL da paisagem de abertura (capa)
+                    Paisagem de abertura (wallpaper / capa)
                   </label>
-                  <input
-                    type="url"
-                    value={profileForm.heroBgUrl}
-                    onChange={(e) =>
-                      setProfileForm({
-                        ...profileForm,
-                        heroBgUrl: e.target.value,
-                      })
-                    }
-                    className="w-full px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
-                    placeholder="https://..."
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <img
+                      src={profileForm.heroBgUrl || DEFAULT_PROFILE.heroBgUrl}
+                      alt="Prévia do wallpaper"
+                      className="w-full sm:w-40 h-20 rounded-lg object-cover border border-[#6E7478]/40 flex-shrink-0"
+                    />
+                    <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/45 hover:border-[#D4B47A] text-[#E6E9EC] text-sm cursor-pointer transition-colors">
+                      <Upload className="w-4 h-4 text-[#D4B47A]" />
+                      Escolher da galeria
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleGalleryImage(
+                            e,
+                            (url) =>
+                              setProfileForm({
+                                ...profileForm,
+                                heroBgUrl: url,
+                              }),
+                            1280
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div>
@@ -1118,20 +1208,73 @@ export default function App() {
                     <div>
                       <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2 flex items-center gap-1.5">
                         <ImageIcon className="w-3.5 h-3.5 text-[#D4B47A]" />
-                        URL da fotografia de fundo (leitura)
+                        Imagem da carta (vitrine)
                       </label>
-                      <input
-                        type="url"
-                        value={poemForm.bgImageUrl}
-                        onChange={(e) =>
-                          setPoemForm({
-                            ...poemForm,
-                            bgImageUrl: e.target.value,
-                          })
-                        }
-                        className="w-full px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
-                        placeholder="https://..."
-                      />
+                      <div className="flex items-center gap-4">
+                        {poemForm.cardImageUrl && (
+                          <img
+                            src={poemForm.cardImageUrl}
+                            alt="Prévia da carta"
+                            className="w-12 h-16 rounded object-cover border border-[#6E7478]/40 flex-shrink-0"
+                          />
+                        )}
+                        <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/45 hover:border-[#D4B47A] text-[#E6E9EC] text-sm cursor-pointer transition-colors">
+                          <Upload className="w-4 h-4 text-[#D4B47A]" />
+                          Escolher da galeria
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) =>
+                              handleGalleryImage(
+                                e,
+                                (url) =>
+                                  setPoemForm({
+                                    ...poemForm,
+                                    cardImageUrl: url,
+                                  }),
+                                600
+                              )
+                            }
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2 flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5 text-[#D4B47A]" />
+                        Fotografia de fundo (leitura)
+                      </label>
+                      <div className="flex items-center gap-4">
+                        {poemForm.bgImageUrl && (
+                          <img
+                            src={poemForm.bgImageUrl}
+                            alt="Prévia do fundo"
+                            className="w-20 h-14 rounded object-cover border border-[#6E7478]/40 flex-shrink-0"
+                          />
+                        )}
+                        <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/45 hover:border-[#D4B47A] text-[#E6E9EC] text-sm cursor-pointer transition-colors">
+                          <Upload className="w-4 h-4 text-[#D4B47A]" />
+                          Escolher da galeria
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) =>
+                              handleGalleryImage(
+                                e,
+                                (url) =>
+                                  setPoemForm({
+                                    ...poemForm,
+                                    bgImageUrl: url,
+                                  }),
+                                1280
+                              )
+                            }
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
 
@@ -1180,6 +1323,7 @@ export default function App() {
               </form>
             )}
 
+            {/* ABA POESIAS: LISTAGEM */}
             {adminTab === 'poems' && !editingPoem && (
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
