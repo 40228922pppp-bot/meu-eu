@@ -87,6 +87,35 @@ e sentimentos que ainda insistem em viver.`,
     'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
   heroBgUrl:
     'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=1800&q=80',
+  readerFont: 'cormorant',
+  readerTextColor: '#E6E9EC',
+  readerOverlayColor: '#2F3845',
+  readerOverlayOpacity: 0.45,
+};
+
+const READER_FONT_OPTIONS = {
+  cormorant: "'Cormorant Garamond', serif",
+  inter: "'Inter', sans-serif",
+  lora: "'Lora', serif",
+  playfair: "'Playfair Display', serif",
+  italicSerif: "'Cormorant Garamond', serif",
+};
+
+const hexToRgba = (hex, alpha) => {
+  const clean = (hex || '#2F3845').replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return `rgba(47, 56, 69, ${alpha})`;
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
 const DEFAULT_POEMS = [
@@ -203,6 +232,10 @@ export default function App() {
     bgImageUrl: '',
     status: 'draft',
     publishedDate: '',
+    readerFont: 'cormorant',
+    readerTextColor: '#E6E9EC',
+    readerOverlayColor: '#2F3845',
+    readerOverlayOpacity: 0.45,
   });
   const [saving, setSaving] = useState(false);
 
@@ -270,7 +303,7 @@ export default function App() {
   useEffect(() => {
     const link = document.createElement('link');
     link.href =
-      'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&display=swap';
+      'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&family=Lora:ital,wght@0,400;0,500;1,400&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap';
     link.rel = 'stylesheet';
     document.head.appendChild(link);
     return () => {
@@ -459,6 +492,15 @@ export default function App() {
       themeColor: profileForm.themeColor || DEFAULT_PROFILE.themeColor,
       avatarUrl: profileForm.avatarUrl.trim() || DEFAULT_PROFILE.avatarUrl,
       heroBgUrl: profileForm.heroBgUrl.trim() || DEFAULT_PROFILE.heroBgUrl,
+      readerFont: profileForm.readerFont || DEFAULT_PROFILE.readerFont,
+      readerTextColor:
+        profileForm.readerTextColor || DEFAULT_PROFILE.readerTextColor,
+      readerOverlayColor:
+        profileForm.readerOverlayColor || DEFAULT_PROFILE.readerOverlayColor,
+      readerOverlayOpacity:
+        typeof profileForm.readerOverlayOpacity === 'number'
+          ? profileForm.readerOverlayOpacity
+          : DEFAULT_PROFILE.readerOverlayOpacity,
     };
 
     if (!user || !db) {
@@ -500,6 +542,13 @@ export default function App() {
         'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1800&q=80',
       status: 'draft',
       publishedDate: today,
+      readerFont: profile.readerFont || 'cormorant',
+      readerTextColor: profile.readerTextColor || '#E6E9EC',
+      readerOverlayColor: profile.readerOverlayColor || '#2F3845',
+      readerOverlayOpacity:
+        typeof profile.readerOverlayOpacity === 'number'
+          ? profile.readerOverlayOpacity
+          : 0.45,
     });
     setEditingPoem('new');
   };
@@ -515,6 +564,17 @@ export default function App() {
       bgImageUrl: poem.bgImageUrl || '',
       status: poem.status || 'draft',
       publishedDate: poem.publishedDate || fallbackDate,
+      readerFont: poem.readerFont || profile.readerFont || 'cormorant',
+      readerTextColor:
+        poem.readerTextColor || profile.readerTextColor || '#E6E9EC',
+      readerOverlayColor:
+        poem.readerOverlayColor || profile.readerOverlayColor || '#2F3845',
+      readerOverlayOpacity:
+        typeof poem.readerOverlayOpacity === 'number'
+          ? poem.readerOverlayOpacity
+          : typeof profile.readerOverlayOpacity === 'number'
+          ? profile.readerOverlayOpacity
+          : 0.45,
     });
     setEditingPoem(poem);
   };
@@ -526,12 +586,27 @@ export default function App() {
       return;
     }
 
+    const poemPayload = {
+      title: poemForm.title.trim(),
+      content: poemForm.content,
+      cardImageUrl: poemForm.cardImageUrl.trim(),
+      bgImageUrl: poemForm.bgImageUrl.trim(),
+      status: poemForm.status,
+      publishedDate: poemForm.publishedDate,
+      readerFont: poemForm.readerFont || 'cormorant',
+      readerTextColor: poemForm.readerTextColor || '#E6E9EC',
+      readerOverlayColor: poemForm.readerOverlayColor || '#2F3845',
+      readerOverlayOpacity:
+        typeof poemForm.readerOverlayOpacity === 'number'
+          ? poemForm.readerOverlayOpacity
+          : 0.45,
+    };
+
     if (!user || !db) {
       if (editingPoem === 'new') {
         const newPoem = {
-          ...poemForm,
+          ...poemPayload,
           id: `local-${Date.now()}`,
-          title: poemForm.title.trim(),
           createdAt: Date.now(),
         };
         setPoems((prev) => [newPoem, ...prev]);
@@ -539,17 +614,7 @@ export default function App() {
       } else {
         setPoems((prev) =>
           prev.map((p) =>
-            p.id === editingPoem.id
-              ? {
-                  ...p,
-                  title: poemForm.title.trim(),
-                  content: poemForm.content,
-                  cardImageUrl: poemForm.cardImageUrl.trim(),
-                  bgImageUrl: poemForm.bgImageUrl.trim(),
-                  status: poemForm.status,
-                  publishedDate: poemForm.publishedDate,
-                }
-              : p
+            p.id === editingPoem.id ? { ...p, ...poemPayload } : p
           )
         );
         showToast('Poesia atualizada (modo demonstração).');
@@ -569,10 +634,8 @@ export default function App() {
         'poems'
       );
       if (editingPoem === 'new') {
-        const { id, ...poemData } = poemForm;
         await addDoc(poemsColRef, {
-          ...poemData,
-          title: poemForm.title.trim(),
+          ...poemPayload,
           createdAt: Date.now(),
         });
         showToast('Nova poesia salva.');
@@ -586,14 +649,7 @@ export default function App() {
           'poems',
           editingPoem.id
         );
-        await updateDoc(docRef, {
-          title: poemForm.title.trim(),
-          content: poemForm.content,
-          cardImageUrl: poemForm.cardImageUrl.trim(),
-          bgImageUrl: poemForm.bgImageUrl.trim(),
-          status: poemForm.status,
-          publishedDate: poemForm.publishedDate,
-        });
+        await updateDoc(docRef, poemPayload);
         showToast('Poesia atualizada.');
       }
       setEditingPoem(null);
@@ -698,15 +754,36 @@ export default function App() {
   };
 
   if (currentView === 'reader' && selectedPoem) {
+    const readerFontKey =
+      selectedPoem.readerFont || profile.readerFont || 'cormorant';
+    const readerFontFamily =
+      READER_FONT_OPTIONS[readerFontKey] || READER_FONT_OPTIONS.cormorant;
+    const readerFontStyle = readerFontKey === 'italicSerif' ? 'italic' : 'normal';
+    const readerTextColor =
+      selectedPoem.readerTextColor || profile.readerTextColor || '#E6E9EC';
+    const overlayHex =
+      selectedPoem.readerOverlayColor || profile.readerOverlayColor || '#2F3845';
+    const overlayOpacity =
+      typeof selectedPoem.readerOverlayOpacity === 'number'
+        ? selectedPoem.readerOverlayOpacity
+        : typeof profile.readerOverlayOpacity === 'number'
+        ? profile.readerOverlayOpacity
+        : 0.45;
+
+    const topAlpha = Math.max(0, Math.min(1, overlayOpacity * 0.65));
+    const midAlpha = Math.max(0, Math.min(1, overlayOpacity));
+    const bottomAlpha = Math.max(0, Math.min(1, overlayOpacity * 1.25));
+
     return (
       <div
         className="min-h-screen w-full relative overflow-hidden flex flex-col"
         style={{
-          backgroundColor: '#2F3845',
-          color: '#E6E9EC',
+          backgroundColor: overlayHex,
+          color: readerTextColor,
           fontFamily: "'Inter', sans-serif",
         }}
       >
+        {/* Fotografia de fundo exclusiva da poesia */}
         <div
           className="fixed inset-0 bg-cover bg-center scale-105 transition-transform duration-1000"
           style={{
@@ -715,19 +792,26 @@ export default function App() {
             })`,
           }}
         />
+        {/* Película atmosférica com cor e opacidade ajustáveis */}
         <div
-          className="fixed inset-0"
+          className="fixed inset-0 transition-all duration-300"
           style={{
-            background:
-              'linear-gradient(180deg, rgba(47,56,69,0.72) 0%, rgba(42,50,60,0.82) 50%, rgba(35,43,52,0.92) 100%)',
+            background: `linear-gradient(180deg, ${hexToRgba(
+              overlayHex,
+              topAlpha
+            )} 0%, ${hexToRgba(overlayHex, midAlpha)} 55%, ${hexToRgba(
+              overlayHex,
+              bottomAlpha
+            )} 100%)`,
           }}
         />
 
+        {/* Barra superior discreta */}
         <header className="relative z-10 w-full max-w-4xl mx-auto px-6 py-8 flex items-center justify-between">
           <button
             onClick={() => setCurrentView('home')}
             className="group flex items-center gap-2 text-sm tracking-wide transition-colors cursor-pointer"
-            style={{ color: '#E6E9EC' }}
+            style={{ color: readerTextColor }}
           >
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1 text-[#D4B47A]" />
             <span className="opacity-85 group-hover:opacity-100">
@@ -736,26 +820,31 @@ export default function App() {
           </button>
           <span
             className="text-xs tracking-[0.22em] uppercase opacity-60"
-            style={{ color: '#E6E9EC' }}
+            style={{ color: readerTextColor }}
           >
             meu eu
           </span>
         </header>
 
+        {/* Texto da poesia centralizado com preservação absoluta das estrofes */}
         <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-6 pb-24">
           <article className="w-full max-w-2xl text-center">
             <h1
               className="text-4xl sm:text-5xl md:text-6xl font-normal tracking-wide mb-3"
               style={{
-                fontFamily: "'Cormorant Garamond', serif",
-                color: '#E6E9EC',
+                fontFamily: readerFontFamily,
+                fontStyle: readerFontStyle,
+                color: readerTextColor,
               }}
             >
               {selectedPoem.title}
             </h1>
 
             {selectedPoem.publishedDate && (
-              <p className="text-xs tracking-[0.2em] uppercase text-[#E6E9EC]/60 mb-8">
+              <p
+                className="text-xs tracking-[0.2em] uppercase opacity-70 mb-8"
+                style={{ color: readerTextColor }}
+              >
                 {formatPoemDate(selectedPoem.publishedDate)}
               </p>
             )}
@@ -768,9 +857,10 @@ export default function App() {
             <div
               className="text-lg sm:text-xl md:text-[22px] leading-[1.95] font-normal opacity-95 mx-auto"
               style={{
-                fontFamily: "'Cormorant Garamond', serif",
+                fontFamily: readerFontFamily,
+                fontStyle: readerFontStyle,
                 whiteSpace: 'pre-wrap',
-                color: '#E6E9EC',
+                color: readerTextColor,
               }}
             >
               {selectedPoem.content}
@@ -1130,6 +1220,122 @@ export default function App() {
                   <Save className="w-4 h-4 text-[#D4B47A]" />
                   {saving ? 'Salvando...' : 'Salvar alterações'}
                 </button>
+
+                <div className="pt-6 border-t border-[#6E7478]/20 space-y-5">
+                  <p className="text-xs uppercase tracking-wider text-[#D4B47A]">
+                    Estilo padrão da leitura de poesias
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2">
+                        Fonte padrão
+                      </label>
+                      <select
+                        value={profileForm.readerFont || 'cormorant'}
+                        onChange={(e) =>
+                          setProfileForm({
+                            ...profileForm,
+                            readerFont: e.target.value,
+                          })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#252D37] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
+                      >
+                        <option value="cormorant">Cormorant Garamond</option>
+                        <option value="italicSerif">Cormorant (Itálico)</option>
+                        <option value="lora">Lora</option>
+                        <option value="playfair">Playfair Display</option>
+                        <option value="inter">Inter (Limpa)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2">
+                        Cor da letra padrão
+                      </label>
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="color"
+                          value={profileForm.readerTextColor || '#E6E9EC'}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              readerTextColor: e.target.value,
+                            })
+                          }
+                          className="w-11 h-10 rounded-lg cursor-pointer bg-transparent border border-[#6E7478]/35 p-0.5"
+                        />
+                        <input
+                          type="text"
+                          value={profileForm.readerTextColor || '#E6E9EC'}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              readerTextColor: e.target.value,
+                            })
+                          }
+                          className="flex-1 px-3 py-2 rounded-lg bg-[#252D37] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2">
+                        Cor da película sobre o fundo
+                      </label>
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="color"
+                          value={profileForm.readerOverlayColor || '#2F3845'}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              readerOverlayColor: e.target.value,
+                            })
+                          }
+                          className="w-11 h-10 rounded-lg cursor-pointer bg-transparent border border-[#6E7478]/35 p-0.5"
+                        />
+                        <input
+                          type="text"
+                          value={profileForm.readerOverlayColor || '#2F3845'}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              readerOverlayColor: e.target.value,
+                            })
+                          }
+                          className="flex-1 px-3 py-2 rounded-lg bg-[#252D37] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider text-[#E6E9EC]/70 mb-2">
+                        Opacidade da película:{' '}
+                        <strong className="text-[#D4B47A]">
+                          {Math.round(
+                            (profileForm.readerOverlayOpacity ?? 0.45) * 100
+                          )}
+                          %
+                        </strong>
+                      </label>
+                      <input
+                        type="range"
+                        min={0}
+                        max={0.95}
+                        step={0.05}
+                        value={profileForm.readerOverlayOpacity ?? 0.45}
+                        onChange={(e) =>
+                          setProfileForm({
+                            ...profileForm,
+                            readerOverlayOpacity: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#D4B47A] cursor-pointer mt-2"
+                      />
+                    </div>
+                  </div>
+                </div>
               </form>
             )}
 
@@ -1278,6 +1484,122 @@ export default function App() {
                             }
                           />
                         </label>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-[#252D37]/80 border border-[#6E7478]/30 space-y-3">
+                      <p className="text-xs uppercase tracking-wider text-[#D4B47A]">
+                        Estilo desta poesia na leitura
+                      </p>
+
+                      <div>
+                        <label className="block text-[11px] uppercase tracking-wider text-[#E6E9EC]/65 mb-1.5">
+                          Fonte
+                        </label>
+                        <select
+                          value={poemForm.readerFont || 'cormorant'}
+                          onChange={(e) =>
+                            setPoemForm({
+                              ...poemForm,
+                              readerFont: e.target.value,
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-[#2F3845] border border-[#6E7478]/35 text-[#E6E9EC] text-sm focus:outline-none focus:border-[#D4B47A]"
+                        >
+                          <option value="cormorant">Cormorant Garamond</option>
+                          <option value="italicSerif">Cormorant (Itálico)</option>
+                          <option value="lora">Lora</option>
+                          <option value="playfair">Playfair Display</option>
+                          <option value="inter">Inter (Limpa)</option>
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] uppercase tracking-wider text-[#E6E9EC]/65 mb-1.5">
+                            Cor da letra
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={poemForm.readerTextColor || '#E6E9EC'}
+                              onChange={(e) =>
+                                setPoemForm({
+                                  ...poemForm,
+                                  readerTextColor: e.target.value,
+                                })
+                              }
+                              className="w-9 h-8 rounded cursor-pointer bg-transparent border border-[#6E7478]/35 p-0.5"
+                            />
+                            <input
+                              type="text"
+                              value={poemForm.readerTextColor || '#E6E9EC'}
+                              onChange={(e) =>
+                                setPoemForm({
+                                  ...poemForm,
+                                  readerTextColor: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#2F3845] border border-[#6E7478]/35 text-[#E6E9EC] text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] uppercase tracking-wider text-[#E6E9EC]/65 mb-1.5">
+                            Cor da película
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={poemForm.readerOverlayColor || '#2F3845'}
+                              onChange={(e) =>
+                                setPoemForm({
+                                  ...poemForm,
+                                  readerOverlayColor: e.target.value,
+                                })
+                              }
+                              className="w-9 h-8 rounded cursor-pointer bg-transparent border border-[#6E7478]/35 p-0.5"
+                            />
+                            <input
+                              type="text"
+                              value={poemForm.readerOverlayColor || '#2F3845'}
+                              onChange={(e) =>
+                                setPoemForm({
+                                  ...poemForm,
+                                  readerOverlayColor: e.target.value,
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#2F3845] border border-[#6E7478]/35 text-[#E6E9EC] text-xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] uppercase tracking-wider text-[#E6E9EC]/65 mb-1">
+                          Opacidade da película:{' '}
+                          <strong className="text-[#D4B47A]">
+                            {Math.round(
+                              (poemForm.readerOverlayOpacity ?? 0.45) * 100
+                            )}
+                            %
+                          </strong>
+                        </label>
+                        <input
+                          type="range"
+                          min={0}
+                          max={0.95}
+                          step={0.05}
+                          value={poemForm.readerOverlayOpacity ?? 0.45}
+                          onChange={(e) =>
+                            setPoemForm({
+                              ...poemForm,
+                              readerOverlayOpacity: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-[#D4B47A] cursor-pointer"
+                        />
                       </div>
                     </div>
                   </div>
