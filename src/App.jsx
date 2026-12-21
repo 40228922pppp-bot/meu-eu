@@ -183,6 +183,7 @@ export default function App() {
   const [profile, setProfile] = useState(DEFAULT_PROFILE);
   const [poems, setPoems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [profileLoaded, setProfileLoaded] = useState(false);
 
   const [toast, setToast] = useState(null);
   const [poemToDelete, setPoemToDelete] = useState(null);
@@ -283,6 +284,7 @@ export default function App() {
     if (!auth || !db) {
       setPoems(DEFAULT_POEMS);
       setLoading(false);
+      setProfileLoaded(true);
       return;
     }
 
@@ -394,9 +396,11 @@ export default function App() {
           setProfile(data);
           setProfileForm(data);
         }
+        setProfileLoaded(true);
       },
       (err) => {
         console.error('Erro ao escutar perfil:', err);
+        setProfileLoaded(true);
       }
     );
 
@@ -1484,6 +1488,23 @@ export default function App() {
   }
 
   const pageBgColor = profile.themeColor || '#2F3845';
+
+  if (!profileLoaded) {
+    return (
+      <div
+        className="min-h-screen w-full flex items-center justify-center"
+        style={{
+          backgroundColor: '#2F3845',
+          color: '#E6E9EC',
+          fontFamily: "'Cormorant Garamond', serif",
+        }}
+      >
+        <p className="text-lg tracking-widest opacity-60 animate-pulse">
+          meu eu...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div
